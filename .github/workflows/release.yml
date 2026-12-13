@@ -1,0 +1,35 @@
+name: Package Claude Skill
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (for example v1.1.0)'
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and verify the installable ZIP
+        run: |
+          python3 tools/package.py
+          python3 tools/package.py --check
+      - name: Publish the selected version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh release create "$TAG" dist/audit-assistant.zip \
+            --target "$GITHUB_SHA" --title "Audit Assistant $TAG" \
+            --notes "Claude için aşağıdaki audit-assistant.zip dosyasını indirin. / Download audit-assistant.zip below for Claude. See the README for installation and the sample audit."
